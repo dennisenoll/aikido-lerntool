@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Fortschritt — Aikido-Lerntool{% endblock %}
+{% block content %}
+<h1>Fortschritt</h1>
+
+<section class="card">
+  <h2>Überblick</h2>
+  {% if overall.attempts %}
+  <p>
+    <strong>{{ overall.attempts }}</strong> Antworten ·
+    <strong>{{ overall.sessions }}</strong> Sessions ·
+    Durchschnitt <strong>{{ '%.0f'|format((overall.avg_score or 0) * 100) }}%</strong>
+  </p>
+  {% else %}
+  <p>Noch keine Daten. Fang mit <a href="{{ url_for('quiz_index') }}">Üben</a> an.</p>
+  {% endif %}
+</section>
+
+{% if weakest %}
+<section class="card">
+  <h2>Schwächen-Fokus</h2>
+  <p class="small muted">Begriffe mit bisher niedrigstem Schnitt — gezielter Übungs­vorschlag.</p>
+  <ul>
+    {% for t in weakest %}
+    <li><a href="{{ url_for('term_detail', term_id=t.id) }}"><strong>{{ t.term }}</strong></a> — {{ t.short_definition_de }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if stats %}
+<section class="card">
+  <h2>Pro Begriff</h2>
+  <table class="glossar-table">
+    <thead>
+      <tr><th>Begriff</th><th>Kategorie</th><th>Stufe</th><th>Versuche</th><th>Ø Punkte</th><th>Korrekt</th></tr>
+    </thead>
+    <tbody>
+      {% for s in stats %}
+      <tr>
+        <td><a href="{{ url_for('term_detail', term_id=s.term_id) }}">{{ s.term or s.term_id }}</a></td>
+        <td>{{ s.category or '' }}</td>
+        <td>{{ s.level or '' }}</td>
+        <td>{{ s.n }}</td>
+        <td>{{ '%.0f'|format((s.avg_score or 0) * 100) }}%</td>
+        <td>{{ s.n_correct }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if recent %}
+<section class="card">
+  <h2>Letzte Versuche</h2>
+  <table class="glossar-table">
+    <thead><tr><th>Zeit</th><th>Modus</th><th>Term</th><th>Antwort</th><th>Urteil</th></tr></thead>
+    <tbody>
+      {% for a in recent %}
+      <tr class="verdict-{{ a.verdict }}">
+        <td class="small">{{ a.ts }}</td>
+        <td>{{ a.mode }}</td>
+        <td>{{ a.term_id or '-' }}</td>
+        <td>{{ a.user_answer }}</td>
+        <td>{{ a.verdict }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

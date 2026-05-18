@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}{{ term.term }} — Glossar{% endblock %}
+{% block content %}
+
+<a class="back" href="{{ url_for('glossar') }}">← Glossar</a>
+
+<article class="term-detail">
+  <header>
+    <h1>{{ term.term }}</h1>
+    <p class="sub">
+      <span class="tag tag-{{ term.category }}">{{ term.category }}</span>
+      <span class="badge">Stufe {{ term.level }}</span>
+      <span class="badge confidence-{{ term.confidence }}">Vertrauen: {{ term.confidence }}</span>
+    </p>
+    {% if term.aliases %}<p class="small muted">Auch: {{ term.aliases|join(', ') }}</p>{% endif %}
+  </header>
+
+  {% if has_scene %}
+  <section class="diagram-box">
+    <canvas class="diagram3d" data-scene="{{ term.id }}" width="460" height="320"></canvas>
+    <p class="small muted">Interaktive 3D-Darstellung — mit der Maus ziehen zum Rotieren, Doppelklick = Reset.</p>
+  </section>
+  {% elif has_svg %}
+  <section class="diagram-box">
+    <img class="diagram2d" src="{{ url_for('svg_diagram', term_id=term.id) }}" alt="Diagramm zu {{ term.term }}">
+  </section>
+  {% endif %}
+
+  {% if term.literal_gloss %}
+  <section>
+    <h3>Wörtlich</h3>
+    <p>{{ term.literal_gloss }}</p>
+  </section>
+  {% endif %}
+
+  <section>
+    <h3>Kurzdefinition</h3>
+    <p>{{ term.short_definition_de }}</p>
+  </section>
+
+  {% if term.functional_meaning_de %}
+  <section>
+    <h3>Funktional auf der Matte</h3>
+    <p>{{ term.functional_meaning_de }}</p>
+  </section>
+  {% endif %}
+
+  {% if term.observable_marker or term.embodied_marker or term.training_cue %}
+  <section class="two-col">
+    {% if term.observable_marker %}
+    <div><h4>Woran erkennt man es?</h4><p>{{ term.observable_marker }}</p></div>
+    {% endif %}
+    {% if term.embodied_marker %}
+    <div><h4>Im eigenen Körper</h4><p>{{ term.embodied_marker }}</p></div>
+    {% endif %}
+    {% if term.training_cue %}
+    <div><h4>Trainings-Cue</h4><p>{{ term.training_cue }}</p></div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if term.common_misunderstanding %}
+  <section class="warn">
+    <h3>Typische Fehldeutung</h3>
+    <p>{{ term.common_misunderstanding }}</p>
+  </section>
+  {% endif %}
+
+  {% if related %}
+  <section>
+    <h3>Oft verwechselt / Kontrastbegriffe</h3>
+    <ul>
+      {% for r in related %}
+      <li><a href="{{ url_for('term_detail', term_id=r.id) }}"><strong>{{ r.term }}</strong></a>
+        — {{ r.short_definition_de }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if term.walter_lens %}
+  <section class="lens">
+    <details>
+      <summary><strong>Walter-Linse (optional)</strong></summary>
+      <p>{{ term.walter_lens }}</p>
+      <p class="small muted">Didaktischer Übersetzer, keine exklusive Deutung. Siehe <code>docs/GERD_WALTER_LENS.md</code>.</p>
+    </details>
+  </section>
+  {% endif %}
+
+  {% if term.school_variation_note %}
+  <section class="info">
+    <h4>Stil-/Linienhinweis</h4>
+    <p>{{ term.school_variation_note }}</p>
+  </section>
+  {% endif %}
+
+  {% if term.mnemonic_de %}
+  <section class="info">
+    <h4>Merkhilfe</h4>
+    <p>{{ term.mnemonic_de }}</p>
+  </section>
+  {% endif %}
+
+  <section class="videos">
+    <h3>Video-Demonstrationen</h3>
+    {% if term.videos %}
+      <div class="video-grid">
+      {% for v in term.videos %}
+        {% set embed = v.url | yt_embed %}
+        {% if embed %}
+        <figure class="video-embed">
+          <div class="video-wrap">
+            <iframe src="{{ embed }}" title="{{ v.title }}"
+                    loading="lazy" allow="fullscreen; picture-in-picture"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    sandbox="allow-same-origin allow-scripts allow-presentation allow-popups"></iframe>
+          </div>
+          <figcaption>
+            <strong>{{ v.title }}</strong>
+            {% if v.channel %} — {{ v.channel }}{% endif %}
+            {% if v.note %} · <span class="muted small">{{ v.note }}</span>{% endif %}
+          </figcaption>
+        </figure>
+        {% else %}
+        <p><a href="{{ v.url }}" target="_blank" rel="noopener">{{ v.title }}</a>
+           {% if v.channel %} ({{ v.channel }}){% endif %}</p>
+        {% endif %}
+      {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted small">Noch keine kuratierten Videos für diesen Begriff.
+         Siehe Suchlinks unten — oder in <code>terms.json</code> Videos
+         selbst ergänzen (Feld <code>videos</code>, Schema in
+         <code>docs/OPEN_QUESTIONS.md</code>).</p>
+    {% endif %}
+    <div class="video-search">
+      <p class="small muted">Demonstrationen online finden:</p>
+      <ul class="video-search-list">
+        {% for s in search_urls %}
+        <li><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.label }}</a>
+          <span class="muted small">— {{ s.hint }}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="small muted">Hinweis: Beim Laden eines Videos oder Klick auf einen Link
+         verbindet sich dein Browser mit dem externen Dienst.</p>
+    </div>
+  </section>
+
+  <section class="small muted">
+    <h4>Quellen</h4>
+    <ul>
+      {% for s in sources %}
+      <li>
+        <span class="badge src-{{ s.type }}">{{ s.type }}</span>
+        {% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}
+        {% if s.note %} — {{ s.note }}{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</article>
+{% endblock %}

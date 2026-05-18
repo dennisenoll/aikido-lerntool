@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Glossar — Aikido-Lerntool{% endblock %}
+{% block content %}
+<h1>Glossar</h1>
+
+<form class="filter-row" method="get" action="{{ url_for('glossar') }}">
+  <input type="search" name="q" value="{{ q or '' }}" placeholder="Suche (Term, Alias, Bedeutung)…" autofocus>
+  <select name="level">
+    <option value="">Alle Stufen</option>
+    {% for l in levels %}
+      <option value="{{ l }}" {% if level == l %}selected{% endif %}>Stufe {{ l }}</option>
+    {% endfor %}
+  </select>
+  <select name="category">
+    <option value="">Alle Kategorien</option>
+    {% for c in categories %}
+      <option value="{{ c }}" {% if category == c %}selected{% endif %}>{{ c }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn">Filtern</button>
+  <a href="{{ url_for('glossar') }}" class="btn ghost">Reset</a>
+</form>
+
+<p class="small muted">{{ terms|length }} Begriff(e).</p>
+
+<table class="glossar-table">
+  <thead>
+    <tr><th>Begriff</th><th>Kategorie</th><th>Stufe</th><th>Kurzdefinition</th></tr>
+  </thead>
+  <tbody>
+    {% for t in terms %}
+    <tr>
+      <td><a href="{{ url_for('term_detail', term_id=t.id) }}"><strong>{{ t.term }}</strong></a>
+        {% if t.aliases %}<div class="aliases">alias: {{ t.aliases|join(', ') }}</div>{% endif %}
+      </td>
+      <td><span class="tag tag-{{ t.category }}">{{ t.category }}</span></td>
+      <td>{{ t.level }}</td>
+      <td>{{ t.short_definition_de }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

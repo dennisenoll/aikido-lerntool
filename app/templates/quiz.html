@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Üben — Aikido-Lerntool{% endblock %}
+{% block content %}
+<h1>Üben</h1>
+
+<section class="card">
+  <h2>Modus wählen</h2>
+  <div class="mode-grid">
+    <button class="mode-btn" data-mode="meaning_to_term">Bedeutung → Begriff <small>(freie Antwort)</small></button>
+    <button class="mode-btn" data-mode="mc_meaning_to_term">Bedeutung → Begriff <small>(Multiple Choice)</small></button>
+    <button class="mode-btn" data-mode="term_to_meaning">Begriff → Bedeutung <small>(freie Antwort)</small></button>
+    <button class="mode-btn" data-mode="mc_term_to_meaning">Begriff → Bedeutung <small>(Multiple Choice)</small></button>
+    <button class="mode-btn" data-mode="contrast">Kontrast-Drill</button>
+    <button class="mode-btn" data-mode="scenario">Szenario</button>
+    <button class="mode-btn" data-mode="lr_drill">Links/Rechts-Drill</button>
+    <button class="mode-btn" data-mode="true_false">Wahr/Falsch</button>
+    <button class="mode-btn primary" data-mode="mixed">Zufallsmix</button>
+  </div>
+
+  <div class="filter-row">
+    <label>Stufe:
+      <select id="levelFilter">
+        <option value="">Alle</option>
+        {% for l in levels %}<option value="{{ l }}">{{ l }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Kategorie:
+      <select id="categoryFilter">
+        <option value="">Alle</option>
+        {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+</section>
+
+<section id="quiz-area" class="card" hidden>
+  <div class="progress small muted" id="quiz-progress"></div>
+  <div id="quiz-prompt" class="prompt"></div>
+  <div id="quiz-hint" class="hint small muted"></div>
+  <div id="quiz-input-area"></div>
+  <div class="row">
+    <button id="quiz-submit" class="btn primary">Antworten</button>
+    <button id="quiz-next" class="btn" hidden>Weiter</button>
+    <button id="quiz-stop" class="btn ghost">Beenden</button>
+  </div>
+  <div id="quiz-feedback" class="feedback"></div>
+</section>
+
+<section id="quiz-summary" class="card" hidden>
+  <h2>Session beendet</h2>
+  <p id="summary-text"></p>
+  <a class="btn" href="{{ url_for('progress_view') }}">Zum Fortschritt</a>
+</section>
+
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/quiz.js') }}"></script>
+{% endblock %}

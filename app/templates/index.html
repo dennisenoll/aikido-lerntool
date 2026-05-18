@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Aikido-Lerntool — Start{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Aikido-Begriffe wirklich verstehen.</h1>
+  <p class="lead">
+    Kein Flashcard-Klicker. Das Tool trainiert Terminologie, Verwechslungen und
+    funktionale Bedeutung — in kleinen, kognitiv sauberen Schritten.
+  </p>
+  <div class="cta-row">
+    <a class="btn primary" href="{{ url_for('quiz_index') }}">Üben</a>
+    <a class="btn" href="{{ url_for('glossar') }}">Glossar durchblättern</a>
+    <a class="btn ghost" href="{{ url_for('progress_view') }}">Mein Fortschritt</a>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <h2>Was drinsteckt</h2>
+    <ul>
+      <li><strong>{{ n_terms }}</strong> Begriffe, Stufe 1–6</li>
+      <li><strong>{{ n_pairs }}</strong> explizite Verwechslungs­paare</li>
+      <li>Kategorien: {{ categories|join(', ') }}</li>
+      <li>Quellen pro Eintrag (primär/sekundär/tertiär)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Lernmodi</h2>
+    <ul>
+      <li><strong>Glossar</strong> — blättern, filtern</li>
+      <li><strong>Bedeutung → Begriff</strong> (frei / Multiple Choice)</li>
+      <li><strong>Begriff → Bedeutung</strong> (frei / Multiple Choice)</li>
+      <li><strong>Kontrast</strong> — zwei Begriffe unterscheiden</li>
+      <li><strong>Szenario</strong> — „Uke greift …" → welcher Begriff?</li>
+      <li><strong>Links/Rechts-Drill</strong> — migi/hidari, ai/gyaku, omote/ura, mae/ushiro</li>
+      <li><strong>Wahr/Falsch</strong> — mit Begründungs­frage</li>
+      <li><strong>Session</strong> — Zufallsmix, Schwächen-Fokus</li>
+    </ul>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Didaktische Haltung</h2>
+  <p>
+    Das Tool nutzt eine sogenannte <em>Walter-Linse</em> (nach Gerhard Walter, Aikido-Zen Berlin):
+    Begriffe werden dort, wo sinnvoll, auf <strong>beobachtbare Bewegung</strong> zurückgeführt —
+    nie in Mystik. Die Linse ist ausklappbar, nie Haupt­definition.
+  </p>
+  <p class="small muted">
+    Details: <code>docs/GERD_WALTER_LENS.md</code>, <code>docs/CONTENT_MODEL.md</code>,
+    <code>docs/RESEARCH_LOG.md</code>.
+  </p>
+</section>
+
+{% if stats.attempts %}
+<section class="card">
+  <h2>Status</h2>
+  <p>Bisher <strong>{{ stats.attempts }}</strong> Antworten in <strong>{{ stats.sessions }}</strong> Sessions — Durchschnitt {{ '%.0f'|format((stats.avg_score or 0) * 100) }}%.</p>
+</section>
+{% endif %}
+{% endblock %}

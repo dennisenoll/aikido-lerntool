@@ -1,0 +1,16 @@
+# Render Blueprint — automatische Konfiguration für https://render.com
+# Anleitung siehe README.md → "Deployment auf Render".
+services:
+  - type: web
+    name: aikido-lerntool
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn "app:create_app()" --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    healthCheckPath: /api/meta
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.4"
+      - key: AIKIDO_SECRET
+        generateValue: true
