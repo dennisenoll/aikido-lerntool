@@ -498,6 +498,330 @@
     ];
   }
 
+  // ---------- Animations-Szenen ----------
+  // Jede Szene ist {duration: seconds, loop: bool, build(s, t)}.
+  // build() rezeichnet die Szene basierend auf t in [0..1].
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+  const ANIM = {
+    'tenkan': {
+      duration: 2.6, loop: true,
+      build: (s, t) => {
+        const te = ease(t);
+        // Drehung um den hinteren Fuß; nage rotiert um ~180°.
+        // hinterer Fuß bei Welt = [-0.22, 0, -0.25]
+        const pivot = [-0.22, 0, -0.25];
+        // Anfangs: Figur am Ursprung, facing 0 (schaut nach +Z)
+        // Über den Bogen schiebt sich die Figur entlang der Drehung
+        const ang = lerp(0, Math.PI, te);
+        const r = 0.30; // Abstand Hüft­zentrum zum Drehpunkt
+        const cx = pivot[0] + r * Math.sin(ang);
+        const cz = pivot[2] + r * (1 - Math.cos(ang));
+        s.figures = [makeFigure({
+          pos: [cx, 0, cz], facing: ang,
+          frontFoot: t < 0.5 ? 'right' : 'left',
+          color: COL.nage, softColor: COL.nageSoft, label: 'nage (dreht)',
+        })];
+        // Drehpunkt-Markierung
+        s.arcs.push({ center: [pivot[0], 0.02, pivot[2]], radius: 0.55,
+                      startDeg: 0, endDeg: 180, color: COL.accent, dashed: true });
+        s.title = 'tenkan — Drehung um die Achse';
+        s.caption = `Schritt durch die Drehung · ${(t * 100).toFixed(0)}%`;
+      },
+    },
+
+    'irimi': {
+      duration: 2.2, loop: true,
+      build: (s, t) => {
+        const te = ease(t);
+        // uke greift von vorn-links, statisch
+        s.figures = [
+          makeFigure({ pos: [-0.9, 0, -0.5], facing: Math.PI / 2.3, frontFoot: 'right',
+                       armPose: 'reach-right',
+                       color: COL.uke, softColor: COL.ukeSoft, label: 'uke (greift)' }),
+        ];
+        // nage bewegt sich von hinten-rechts diagonal in die offene Seite hinein
+        const startPos = [+0.95, 0, +0.55];
+        const endPos = [-0.30, 0, -0.10];
+        const np = [lerp(startPos[0], endPos[0], te), 0, lerp(startPos[2], endPos[2], te)];
+        s.figures.push(makeFigure({
+          pos: np, facing: -Math.PI / 2 - 0.3, frontFoot: 'left',
+          color: COL.nage, softColor: COL.nageSoft, label: 'nage',
+        }));
+        s.arrows.push({ from: [startPos[0], 0.1, startPos[2]],
+                        to: [np[0], 0.1, np[2]], color: COL.accent, width: 2.2 });
+        s.title = 'irimi — Eintrittsschritt';
+        s.caption = `Entschlossen in die Linie · ${(t * 100).toFixed(0)}%`;
+      },
+    },
+
+    'tai-sabaki': {
+      duration: 2.8, loop: true,
+      build: (s, t) => {
+        const te = ease(t);
+        // Wandel von hidari-hanmi (links vorn) zu migi-hanmi (rechts vorn) mit Schritt
+        const x = lerp(-0.6, +0.6, te);
+        const facing = lerp(Math.PI / 2, Math.PI / 2 + 0.4, te);
+        const frontFoot = t < 0.5 ? 'right' : 'left';
+        s.figures = [makeFigure({
+          pos: [x, 0, lerp(0, -0.2, te)], facing, frontFoot,
+          color: COL.nage, softColor: COL.nageSoft, label: 'nage',
+        })];
+        // Schleifenpfeil entlang des Wegs
+        s.arrows.push({ from: [-0.55, 0.05, 0], to: [+0.55, 0.05, -0.15],
+                        color: COL.accent, width: 1.8 });
+        s.title = 'tai-sabaki — Körperarbeit insgesamt';
+        s.caption = `Position, Richtung, Stand · ${(t * 100).toFixed(0)}%`;
+      },
+    },
+
+    'shomen-uchi': {
+      duration: 1.8, loop: true,
+      build: (s, t) => {
+        // 0..0.4 = arm hoch, 0.4..1.0 = arm runter
+        // Wir bauen die Figur manuell mit dynamischer Hand-Position.
+        const W = 0.22, HW = 0.16;
+        // arm raise: hand goes from [0.3, 1.05, 0.05] -> [0.05, 1.95, 0.1] -> [0.05, 0.55, +0.85]
+        const phases = [
+          { tMax: 0.4, from: [W+0.08, 1.05, 0.05], to: [0.05, 1.95, 0.1] },
+          { tMax: 1.0, from: [0.05, 1.95, 0.1], to: [0.05, 0.55, +0.85] },
+        ];
+        let hand;
+        if (t <= phases[0].tMax) {
+          const tt = ease(t / phases[0].tMax);
+          hand = phases[0].from.map((v, i) => lerp(v, phases[0].to[i], tt));
+        } else {
+          const tt = ease((t - phases[0].tMax) / (1 - phases[0].tMax));
+          hand = phases[1].from.map((v, i) => lerp(v, phases[1].to[i], tt));
+        }
+        // Figur basteln (vereinfacht — wir nutzen makeFigure neutrale Pose und überschreiben rechte Hand)
+        const fig = makeFigure({
+          pos: [0, 0, 0], facing: 0, frontFoot: 'right', armPose: 'neutral',
+          color: COL.uke, softColor: COL.ukeSoft, label: 'uke schlägt',
+        });
+        fig.joints.rhand = hand;
+        s.figures = [fig];
+        if (t > 0.4) {
+          // Schlagspur als Pfeil
+          s.arrows.push({ from: [0.05, 1.95, 0.1], to: hand,
+                          color: COL.accent, width: 2.2 });
+        }
+        s.title = 'shomen-uchi — gerader Schlag von oben';
+        s.caption = (t < 0.4 ? 'Schwertarm hoch …' : 'Schlag nach unten') + ` · ${(t * 100).toFixed(0)}%`;
+      },
+    },
+
+    'yokomen-uchi': {
+      duration: 1.8, loop: true,
+      build: (s, t) => {
+        const W = 0.22;
+        const phases = [
+          { tMax: 0.4, from: [W+0.08, 1.05, 0.05], to: [0.55, 1.78, -0.05] },
+          { tMax: 1.0, from: [0.55, 1.78, -0.05], to: [-0.28, 1.20, +0.55] },
+        ];
+        let hand;
+        if (t <= phases[0].tMax) {
+          const tt = ease(t / phases[0].tMax);
+          hand = phases[0].from.map((v, i) => lerp(v, phases[0].to[i], tt));
+        } else {
+          const tt = ease((t - phases[0].tMax) / (1 - phases[0].tMax));
+          hand = phases[1].from.map((v, i) => lerp(v, phases[1].to[i], tt));
+        }
+        const fig = makeFigure({
+          pos: [0, 0, 0], facing: 0, frontFoot: 'right', armPose: 'neutral',
+          color: COL.uke, softColor: COL.ukeSoft, label: 'uke schlägt',
+        });
+        fig.joints.rhand = hand;
+        s.figures = [fig];
+        if (t > 0.4) {
+          s.arrows.push({ from: [0.55, 1.78, -0.05], to: hand, color: COL.accent, width: 2.2 });
+        }
+        s.title = 'yokomen-uchi — diagonaler Seitenschlag';
+        s.caption = (t < 0.4 ? 'Arm seitlich hoch …' : 'Schlag diagonal') + ` · ${(t * 100).toFixed(0)}%`;
+      },
+    },
+
+    'tsuki': {
+      duration: 1.4, loop: true,
+      build: (s, t) => {
+        const W = 0.22;
+        const phases = [
+          { tMax: 0.45, from: [W+0.08, 1.05, 0.05], to: [-0.10, 1.15, -0.15] },
+          { tMax: 1.0,  from: [-0.10, 1.15, -0.15], to: [0.05, 1.15, +0.95] },
+        ];
+        let hand;
+        if (t <= phases[0].tMax) {
+          const tt = ease(t / phases[0].tMax);
+          hand = phases[0].from.map((v, i) => lerp(v, phases[0].to[i], tt));
+        } else {
+          const tt = ease((t - phases[0].tMax) / (1 - phases[0].tMax));
+          hand = phases[1].from.map((v, i) => lerp(v, phases[1].to[i], tt));
+        }
+        const fig = makeFigure({
+          pos: [0, 0, 0], facing: 0, frontFoot: 'right', armPose: 'neutral',
+          color: COL.uke, softColor: COL.ukeSoft, label: 'uke stößt',
+        });
+        fig.joints.rhand = hand;
+        s.figures = [fig];
+        if (t > 0.5) {
+          s.arrows.push({ from: hand, to: [hand[0], hand[1], hand[2] + 0.45],
+                          color: COL.accent, width: 2.2 });
+        }
+        s.title = 'tsuki — gerader Stoß';
+        s.caption = (t < 0.45 ? 'Ausholen …' : 'Stoß nach vorn') + ` · ${(t * 100).toFixed(0)}%`;
+      },
+    },
+
+    'katate-dori': {
+      duration: 2.6, loop: true,
+      build: (s, t) => {
+        // Phase 1 (0..0.5): uke greift heran. Phase 2 (0.5..1): Kontakt etabliert.
+        const startUkeX = +1.35;
+        const endUkeX = +0.85;
+        const ukeX = t < 0.5 ? lerp(startUkeX, endUkeX, ease(t / 0.5)) : endUkeX;
+        const ukeReach = t < 0.5 ? 'reach-right' : 'reach-right';
+        s.figures = [
+          makeFigure({ pos: [-0.85, 0, 0], facing: Math.PI / 2, frontFoot: 'right',
+                       armPose: 'reach-right',
+                       color: COL.nage, softColor: COL.nageSoft, label: 'nage' }),
+          makeFigure({ pos: [ukeX, 0, 0], facing: -Math.PI / 2, frontFoot: 'right',
+                       armPose: ukeReach,
+                       color: COL.uke, softColor: COL.ukeSoft, label: 'uke (greift)' }),
+        ];
+        const nageHand = [-0.60, 1.05, +0.05];
+        const ukeHand = [ukeX - 0.25, 1.05, +0.05];
+        if (t >= 0.5) {
+          s.arrows.push({ from: ukeHand, to: nageHand, color: COL.accent, width: 2.5 });
+        } else {
+          s.arrows.push({ from: ukeHand, to: nageHand, color: COL.accent, width: 1.2 });
+        }
+        s.title = 'katate-dori — Handgelenksgriff entsteht';
+        s.caption = (t < 0.5 ? 'uke greift heran' : 'Griff etabliert') + ` · ${(t * 100).toFixed(0)}%`;
+      },
+    },
+
+    'shiho-nage': {
+      duration: 3.4, loop: true,
+      build: (s, t) => {
+        // Vereinfachte Phasen-Animation:
+        // 0..0.25: katate-dori Kontakt
+        // 0.25..0.55: nage führt Arm hoch (Schwertlinie) — uke wird gestreckt
+        // 0.55..1.0: nage senkt Arm, uke fällt rückwärts
+        const te = t;
+        // nage standpunkt
+        const nageX = lerp(-0.85, -0.40, Math.min(1, te / 0.6));
+        const nageFacing = lerp(Math.PI / 2, Math.PI, Math.min(1, te / 0.6));
+        // uke standpunkt + lehne
+        const ukeX = lerp(+0.85, +0.10, te);
+        const ukeLean = te > 0.55 ? (te - 0.55) / 0.45 : 0; // 0 → 1
+        s.figures = [
+          makeFigure({ pos: [nageX, 0, 0], facing: nageFacing, frontFoot: 'right',
+                       armPose: 'shomen',
+                       color: COL.nage, softColor: COL.nageSoft, label: 'nage' }),
+          makeFigure({ pos: [ukeX, ukeLean * -0.3, 0],
+                       facing: -Math.PI / 2 - ukeLean * 0.8,
+                       frontFoot: 'right',
+                       armPose: 'pose-uke-reach',
+                       color: COL.uke, softColor: COL.ukeSoft, label: 'uke' }),
+        ];
+        // Bogen-Spur des Arms (idealisiert)
+        s.arcs.push({ center: [nageX + 0.05, 0.05, 0], radius: 0.7,
+                      startDeg: 0, endDeg: lerp(0, 180, te),
+                      color: COL.accent, dashed: true });
+        s.title = 'shiho-nage — Vier-Richtungen-Wurf';
+        s.caption = (te < 0.25 ? 'Kontakt' :
+                    te < 0.55 ? 'Arm hoch, Schwertlinie' :
+                    'Senken — Rückwärtsfall') + ` · ${(t * 100).toFixed(0)}%`;
+      },
+    },
+
+    'ai-hanmi-katate-dori': {
+      duration: 2.2, loop: true,
+      build: (s, t) => {
+        // Wie katate-dori, aber explizit beide rechts vorn markiert
+        const startUkeX = +1.35;
+        const ukeX = t < 0.5 ? lerp(startUkeX, +0.85, ease(t / 0.5)) : +0.85;
+        s.figures = [
+          makeFigure({ pos: [-0.85, 0, 0], facing: Math.PI / 2, frontFoot: 'right',
+                       armPose: 'reach-right', markedSide: 'right',
+                       color: COL.nage, softColor: COL.nageSoft, label: 'nage' }),
+          makeFigure({ pos: [ukeX, 0, 0], facing: -Math.PI / 2, frontFoot: 'right',
+                       armPose: 'reach-right', markedSide: 'right',
+                       color: COL.uke, softColor: COL.ukeSoft, label: 'uke' }),
+        ];
+        const nageHand = [-0.60, 1.05, +0.05];
+        const ukeHand = [ukeX - 0.25, 1.05, +0.05];
+        s.arrows.push({ from: ukeHand, to: nageHand, color: COL.accent, width: 2.2 });
+        s.title = 'ai-hanmi katate-dori (Kreuzgriff)';
+        s.caption = `gleiche Seite vorn · ${(t * 100).toFixed(0)}%`;
+      },
+    },
+
+    'irimi-tenkan': {
+      duration: 3.0, loop: true,
+      build: (s, t) => {
+        // Phase 1 (0..0.4): irimi-Schritt vorwärts
+        // Phase 2 (0.4..1.0): tenkan-Drehung
+        if (t < 0.4) {
+          const tt = ease(t / 0.4);
+          const np = [lerp(0, -0.30, tt), 0, lerp(0, -0.10, tt)];
+          s.figures = [makeFigure({
+            pos: np, facing: 0, frontFoot: 'right',
+            color: COL.nage, softColor: COL.nageSoft, label: 'nage (irimi)',
+          })];
+          s.arrows.push({ from: [0, 0.1, 0], to: [np[0], 0.1, np[2]],
+                          color: COL.accent, width: 2 });
+          s.caption = `1) eintreten · ${(t * 100).toFixed(0)}%`;
+        } else {
+          const tt = ease((t - 0.4) / 0.6);
+          const pivot = [-0.50, 0, -0.30];
+          const ang = lerp(0, Math.PI, tt);
+          const r = 0.30;
+          const cx = pivot[0] + r * Math.sin(ang);
+          const cz = pivot[2] + r * (1 - Math.cos(ang));
+          s.figures = [makeFigure({
+            pos: [cx, 0, cz], facing: ang,
+            frontFoot: tt < 0.5 ? 'right' : 'left',
+            color: COL.nage, softColor: COL.nageSoft, label: 'nage (tenkan)',
+          })];
+          s.arcs.push({ center: [pivot[0], 0.02, pivot[2]], radius: 0.45,
+                        startDeg: 0, endDeg: 180, color: COL.accent, dashed: true });
+          s.caption = `2) drehen · ${(t * 100).toFixed(0)}%`;
+        }
+        s.title = 'irimi-tenkan — Eintreten, dann drehen';
+      },
+    },
+
+    'tai-no-henko': {
+      duration: 2.6, loop: true,
+      build: (s, t) => {
+        const te = ease(t);
+        // uke statisch, greift nages Handgelenk
+        s.figures = [
+          makeFigure({ pos: [+0.85, 0, 0], facing: -Math.PI / 2, frontFoot: 'right',
+                       armPose: 'reach-right',
+                       color: COL.uke, softColor: COL.ukeSoft, label: 'uke' }),
+        ];
+        // nage tritt leicht, dreht Hüfte → endet seitlich neben uke
+        const startNage = [-0.85, 0, 0];
+        const endNage = [-0.20, 0, +0.50];
+        const np = [lerp(startNage[0], endNage[0], te), 0, lerp(startNage[2], endNage[2], te)];
+        const facing = lerp(Math.PI / 2, Math.PI, te);
+        s.figures.push(makeFigure({
+          pos: np, facing, frontFoot: te < 0.5 ? 'right' : 'left',
+          armPose: 'reach-right',
+          color: COL.nage, softColor: COL.nageSoft, label: 'nage',
+        }));
+        const nageHand = [np[0] + Math.sin(facing) * 0.3, 1.05, np[2] - Math.cos(facing) * 0.0];
+        const ukeHand = [+0.60, 1.05, +0.05];
+        s.arrows.push({ from: ukeHand, to: nageHand, color: COL.accent, width: 2 });
+        s.title = 'tai-no-henko — Grund-Drehübung';
+        s.caption = `Drehen, Kontakt bleibt · ${(t * 100).toFixed(0)}%`;
+      },
+    },
+  };
+
   // ---------- Scene-Klasse ----------
   class Aikido3D {
     constructor(canvas, sceneId) {
@@ -511,11 +835,95 @@
       this.pitch = 0.38;
       this.figures = []; this.arrows = []; this.arcs = [];
       this.title = ''; this.caption = '';
-      const fn = SCENES[sceneId];
-      if (fn) fn(this);
-      else { this.caption = `Keine 3D-Szene für »${sceneId}«.`; }
+      // Animation state
+      this.anim = ANIM[sceneId] || null;
+      this.t = 0;
+      this.playing = !!this.anim;
+      this.speed = 1.0;
+      this._lastFrame = 0;
+      this._raf = 0;
+      // Build initial frame
+      if (this.anim) {
+        this._rebuildAt(0);
+      } else {
+        const fn = SCENES[sceneId];
+        if (fn) fn(this);
+        else { this.caption = `Keine 3D-Szene für »${sceneId}«.`; }
+      }
       this._bind();
+      this._injectControls();
       this.render();
+      if (this.anim && this.playing) this._startLoop();
+    }
+    _rebuildAt(t) {
+      this.figures = []; this.arrows = []; this.arcs = [];
+      this.title = ''; this.caption = '';
+      this.t = Math.max(0, Math.min(1, t));
+      this.anim.build(this, this.t);
+    }
+    _startLoop() {
+      const tick = (now) => {
+        if (!this.playing) { this._raf = 0; return; }
+        const dt = this._lastFrame ? (now - this._lastFrame) / 1000 : 0;
+        this._lastFrame = now;
+        let nt = this.t + (dt * this.speed) / this.anim.duration;
+        if (nt > 1) nt = this.anim.loop ? (nt - Math.floor(nt)) : 1;
+        this._rebuildAt(nt);
+        this.render();
+        if (this.anim.loop || this.t < 1) {
+          this._raf = requestAnimationFrame(tick);
+        } else {
+          this.playing = false;
+          this._updateControlsState();
+          this._raf = 0;
+        }
+      };
+      this._lastFrame = 0;
+      this._raf = requestAnimationFrame(tick);
+    }
+    _stopLoop() { if (this._raf) cancelAnimationFrame(this._raf); this._raf = 0; }
+    play() { if (!this.anim) return; this.playing = true; this._lastFrame = 0; this._updateControlsState(); this._startLoop(); }
+    pause() { this.playing = false; this._stopLoop(); this._updateControlsState(); }
+    toggle() { this.playing ? this.pause() : this.play(); }
+    seek(t01) { if (!this.anim) return; this.pause(); this._rebuildAt(t01); this.render(); }
+    setSpeed(v) { this.speed = v; }
+    _injectControls() {
+      if (!this.anim) return;
+      const c = this.canvas;
+      const wrap = document.createElement('div');
+      wrap.className = 'scene-controls';
+      wrap.innerHTML = `
+        <button type="button" class="sc-play" title="Abspielen / Pause">⏸</button>
+        <input type="range" class="sc-seek" min="0" max="1000" value="0" step="1" title="Position">
+        <select class="sc-speed" title="Geschwindigkeit">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
+        <span class="sc-status muted small">▶</span>`;
+      // Einfügen direkt nach dem Canvas
+      c.insertAdjacentElement('afterend', wrap);
+      this.controls = wrap;
+      const btn = wrap.querySelector('.sc-play');
+      const seek = wrap.querySelector('.sc-seek');
+      const speed = wrap.querySelector('.sc-speed');
+      btn.addEventListener('click', () => this.toggle());
+      seek.addEventListener('input', () => this.seek(seek.value / 1000));
+      speed.addEventListener('change', () => this.setSpeed(parseFloat(speed.value)));
+      this._updateControlsState();
+      // Synchronisiere Seek-Slider mit Animation
+      this._tickerSync = setInterval(() => {
+        if (!this.controls) return;
+        seek.value = Math.round(this.t * 1000);
+        const status = wrap.querySelector('.sc-status');
+        if (status) status.textContent = this.playing ? '▶' : '⏸';
+      }, 100);
+    }
+    _updateControlsState() {
+      if (!this.controls) return;
+      const btn = this.controls.querySelector('.sc-play');
+      if (btn) btn.textContent = this.playing ? '⏸' : '▶';
     }
     _bind() {
       let down = false, lastX = 0, lastY = 0;

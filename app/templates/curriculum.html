@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Lernpfad — Aikido-Lerntool{% endblock %}
+{% block content %}
+<h1>Lernpfad</h1>
+<p class="lead">Vom Anfänger zum Fortgeschrittenen, in sieben Stufen. Eine Stufe gilt als <em>abgeschlossen</em>, wenn mindestens 80% ihrer Begriffe sicher beherrscht sind (≥ 2 Versuche, Trefferquote ≥ 80%, oder Spaced-Repetition-Status „sicher").</p>
+
+<div class="curriculum-stages">
+  {% for s in stages %}
+  <div class="stage-card {% if s.is_complete %}completed{% elif s.locked %}locked{% else %}open{% endif %}">
+    <div class="stage-num">{{ s.level }}</div>
+    <div class="stage-meta">
+      <div class="stage-title">{{ s.title }}</div>
+      <div class="small muted">{{ s.intro }}</div>
+      <div class="stage-stats">
+        {{ s.completed }}/{{ s.n_terms }} sicher
+        {% if s.avg_accuracy is not none %} · Ø {{ '%.0f'|format(s.avg_accuracy * 100) }}%{% endif %}
+        {% if s.locked %} · <em>gesperrt — vorhergehende Stufe noch nicht abgeschlossen</em>{% endif %}
+        {% if s.is_complete %} · ✓ abgeschlossen{% endif %}
+      </div>
+    </div>
+    <div class="stage-bar"><div style="width: {{ s.percent }}%"></div></div>
+    <div class="stage-action">
+      <a class="btn{% if not s.locked and not s.is_complete %} primary{% endif %}"
+         href="{{ url_for('curriculum_stage', level=s.level) }}">
+        {% if s.is_complete %}Wiederholen{% elif s.locked %}Trotzdem ansehen{% else %}Üben{% endif %}
+      </a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<p class="small muted" style="margin-top: 1rem;">Tipp: Klicke auf eine Stufe, um die Begriffe und ihre Trefferquote zu sehen — oder direkt zu üben.</p>
+{% endblock %}

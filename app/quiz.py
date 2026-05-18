@@ -283,11 +283,68 @@ def generate(mode: str, **opts) -> dict[str, Any]:
     return gen()
 
 
-def mixed_session_question(level: int | None = None) -> dict[str, Any]:
-    """Zufallsmix aus pädagogisch sinnvollen Modi."""
+def mixed_session_question(level: int | None = None,
+                           due_pool: list[str] | None = None) -> dict[str, Any]:
+    """Zufallsmix aus pädagogisch sinnvollen Modi.
+    Wenn due_pool nicht leer: mit ~70% Wahrscheinlichkeit ein fälliger Term."""
     pool = ["mc_meaning_to_term", "meaning_to_term", "scenario",
             "contrast", "lr_drill", "true_false", "mc_term_to_meaning"]
+    if due_pool and random.random() < 0.7:
+        tid = random.choice(due_pool)
+        return generate_for_term(tid)
     mode = random.choice(pool)
     if mode in ("mc_meaning_to_term", "meaning_to_term", "mc_term_to_meaning", "true_false"):
         return GENERATORS[mode](level=level)
     return GENERATORS[mode]()
+
+
+def generate_for_term(term_id: str, prefer_mode: str | None = None) -> dict[str, Any]:
+    """Baut eine Frage gezielt zu term_id. Modus wird je nach Lernstand variiert."""
+    t = data.term_by_id(term_id)
+    if not t:
+        return mixed_session_question()
+    mode = prefer_mode or random.choice([
+        "mc_meaning_to_term", "meaning_to_term", "scenario"])
+    if mode == "scenario":
+        # Wenn keine Szenario-Vorlage für term_id existiert, fallback zu mc
+        for spec in _SCENARIO_TEMPLATES:
+            if spec[2] == term_id:
+                return {
+                    "id": str(__import__("uuid").uuid4()),
+                    "mode": "scenario",
+                    "prompt": spec[1],
+                    "expected_term_id": term_id,
+                    "meta": {"term_id": term_id},
+                }
+        mode = "mc_meaning_to_term"
+    if mode == "mc_meaning_to_term":
+        # MC mit gezieltem Term
+        distractor_ids = list(t.get("common_confusions", []) or [])
+        pool = _pick_terms(category=t.get("category")) or data.all_terms()
+        others = _random_other(pool, {t["id"], *distractor_ids},
+                                 3 - len(distractor_ids))
+        distractors = [data.term_by_id(i) for i in distractor_ids if data.term_by_id(i)][:3]
+        distractors += others
+        distractors = distractors[:3]
+        options = [{"id": t["id"], "term": t["term"]}] + [
+            {"id": d["id"], "term": d["term"]} for d in distractors
+        ]
+        random.shuffle(options)
+        return {
+            "id": str(__import__("uuid").uuid4()),
+            "mode": "mc_meaning_to_term",
+            "prompt": f'Welcher Begriff passt zu: „{t.get("short_definition_de","")}“?',
+            "options": options,
+            "expected_term_id": t["id"],
+            "meta": {"term_id": t["id"], "scheduled": True},
+        }
+    # meaning_to_term
+    return {
+        "id": str(__import__("uuid").uuid4()),
+        "mode": "meaning_to_term",
+        "prompt": t.get("example_prompt") or
+                  f'Wie heißt der Aikido-Begriff für: „{t.get("short_definition_de","")}“?',
+        "expected_term_id": t["id"],
+        "hint_category": t.get("category"),
+        "meta": {"term_id": t["id"], "scheduled": True},
+    }

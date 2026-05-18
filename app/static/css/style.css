@@ -166,3 +166,48 @@ canvas.diagram3d { display: block; width: 100%; max-width: 500px; height: auto; 
   border-radius: 4px; background: #faf8f5; touch-action: none; user-select: none; }
 img.diagram2d { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 svg.diagram { max-width: 100%; height: auto; }
+
+.scene-controls { display: flex; align-items: center; gap: 0.5rem;
+  margin: 0.4rem auto 0.2rem; max-width: 500px;
+  padding: 0.3rem 0.6rem; background: #f4efe8;
+  border: 1px solid var(--border); border-radius: 4px; }
+.scene-controls .sc-play { background: var(--accent); color: #fff;
+  border: 0; width: 32px; height: 30px; border-radius: 3px;
+  cursor: pointer; font-size: 14px; line-height: 1; }
+.scene-controls .sc-play:hover { background: #5d2222; }
+.scene-controls .sc-seek { flex: 1; }
+.scene-controls .sc-speed { padding: 0.2rem 0.3rem;
+  border: 1px solid var(--border); border-radius: 3px; background: #fff; }
+.scene-controls .sc-status { min-width: 16px; text-align: center; }
+
+/* Aussprache-Button (TTS) */
+.speak-btn { background: transparent; border: 1px solid var(--border);
+  border-radius: 50%; width: 28px; height: 28px; padding: 0;
+  font-size: 14px; cursor: pointer; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; }
+.speak-btn:hover { border-color: var(--accent); color: var(--accent); }
+.speak-btn.disabled { opacity: 0.4; cursor: not-allowed; }
+h1 .speak-btn, .glossar-table .speak-btn { margin-left: 0.4em; vertical-align: middle; }
+
+/* Curriculum-Pfad */
+.curriculum-stages { display: grid; gap: 0.7rem; margin-top: 1rem; }
+.stage-card { padding: 0.8rem 1rem; border: 1px solid var(--border);
+  border-radius: 6px; background: #fff; display: flex;
+  align-items: center; gap: 1rem; }
+.stage-card.locked { opacity: 0.55; }
+.stage-card.completed { border-left: 4px solid var(--ok); }
+.stage-card.open { border-left: 4px solid var(--accent); }
+.stage-card .stage-num { font-size: 1.4rem; font-weight: 600;
+  color: var(--accent); min-width: 30px; }
+.stage-card .stage-meta { flex: 1; }
+.stage-card .stage-title { font-weight: 600; }
+.stage-card .stage-stats { font-size: 0.85em; color: var(--muted); margin-top: 0.2em; }
+.stage-card .stage-bar { width: 120px; height: 8px; background: #ececec;
+  border-radius: 4px; overflow: hidden; }
+.stage-card .stage-bar > div { height: 100%; background: var(--accent); }
+.stage-card .stage-action a { white-space: nowrap; }
+
+/* Due-Badge */
+.due-badge { display: inline-block; padding: 0.05em 0.5em;
+  border-radius: 10px; font-size: 0.78em; background: var(--accent-soft);
+  color: var(--accent); border: 1px solid var(--accent); }

@@ -52,10 +52,23 @@
   </p>
 </section>
 
-{% if stats.attempts %}
+{% if stats.attempts or spaced.tracked %}
 <section class="card">
-  <h2>Status</h2>
+  <h2>Mein Status</h2>
+  {% if stats.attempts %}
   <p>Bisher <strong>{{ stats.attempts }}</strong> Antworten in <strong>{{ stats.sessions }}</strong> Sessions — Durchschnitt {{ '%.0f'|format((stats.avg_score or 0) * 100) }}%.</p>
+  {% endif %}
+  {% if spaced.tracked %}
+  <p>
+    {% if spaced.due %}<span class="due-badge">{{ spaced.due }} fällig</span>{% endif %}
+    {% if spaced.scheduled %}<span class="badge">{{ spaced.scheduled }} geplant</span>{% endif %}
+    {% if spaced.mastered %}<span class="badge confidence-high">{{ spaced.mastered }} sicher</span>{% endif %}
+    <span class="badge">{{ spaced.tracked }} insgesamt</span>
+  </p>
+  {% if spaced.due %}
+  <p><a class="btn primary" href="{{ url_for('quiz_index') }}?mode=mixed">{{ spaced.due }} fällige jetzt üben</a></p>
+  {% endif %}
+  {% endif %}
 </section>
 {% endif %}
 {% endblock %}

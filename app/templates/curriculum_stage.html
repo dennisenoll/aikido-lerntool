@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Stufe {{ summary.level }} — {{ summary.title }}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('curriculum_view') }}">← Lernpfad</a>
+
+<header>
+  <h1>Stufe {{ summary.level }} — {{ summary.title }}</h1>
+  <p class="lead">{{ summary.intro }}</p>
+  <p>
+    <strong>{{ summary.completed }}/{{ summary.n_terms }}</strong> Begriffe sicher
+    {% if summary.avg_accuracy is not none %} · Ø {{ '%.0f'|format(summary.avg_accuracy * 100) }}% Trefferquote{% endif %}
+    {% if summary.is_complete %} · <span class="badge confidence-high">abgeschlossen</span>{% endif %}
+  </p>
+  <p>
+    <a class="btn primary" href="{{ url_for('quiz_index') }}">In Stufe {{ summary.level }} üben →</a>
+  </p>
+</header>
+
+<section class="card">
+  <h2>Begriffe in dieser Stufe</h2>
+  <table class="glossar-table">
+    <thead>
+      <tr><th>Begriff</th><th>Kategorie</th><th>Versuche</th><th>Ø Treffer</th><th>SR-Status</th></tr>
+    </thead>
+    <tbody>
+      {% for t in terms %}
+      <tr>
+        <td>
+          <a href="{{ url_for('term_detail', term_id=t.id) }}"><strong>{{ t.term }}</strong></a>
+          <button class="speak-btn" data-text="{{ t.term }}" data-lang="ja-JP" title="Aussprache">🔊</button>
+          <div class="aliases">{{ t.short_definition_de }}</div>
+        </td>
+        <td><span class="tag tag-{{ t.category }}">{{ t.category }}</span></td>
+        <td>{{ t.n_attempts }}</td>
+        <td>{% if t.avg_score is not none %}{{ '%.0f'|format(t.avg_score * 100) }}%{% else %}—{% endif %}</td>
+        <td>
+          {% if t.repetitions >= 3 %}<span class="badge confidence-high">sicher</span>
+          {% elif t.repetitions >= 1 %}<span class="badge">lernt</span>
+          {% else %}<span class="badge confidence-low">neu</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

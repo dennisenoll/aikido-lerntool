@@ -1,20 +1,56 @@
 """Flask-Routen: HTML-Views + JSON-API."""
 from __future__ import annotations
-from flask import Flask, render_template, request, jsonify, redirect, url_for, abort, Response
-from . import data, db, quiz, grading, diagrams, videos
+import uuid
+from flask import Flask, render_template, request, jsonify, redirect, url_for, abort, Response, g, make_response
+from . import data, db, quiz, grading, diagrams, videos, spaced, curriculum
+
+
+USER_COOKIE = "aikido_user"
+
+
+def _current_user_id() -> str:
+    """Lese aikido_user-Cookie. Fallback: erzeuge frische UUID und merke auf g."""
+    if hasattr(g, "user_id") and g.user_id:
+        return g.user_id
+    uid = request.cookies.get(USER_COOKIE)
+    if not uid:
+        uid = uuid.uuid4().hex
+        g.set_user_cookie = uid  # signal: response soll Cookie setzen
+    g.user_id = uid
+    return uid
+
+
+def _apply_user_cookie(resp: Response) -> Response:
+    new_uid = getattr(g, "set_user_cookie", None)
+    if new_uid:
+        # 1 Jahr Lebensdauer, samesite=Lax, httponly nicht — JS soll lesen können falls nötig
+        resp.set_cookie(USER_COOKIE, new_uid, max_age=60 * 60 * 24 * 365,
+                        samesite="Lax", path="/")
+    return resp
 
 
 def register(app: Flask) -> None:
 
+    @app.before_request
+    def _ensure_user():
+        _current_user_id()
+
+    @app.after_request
+    def _emit_user_cookie(resp):
+        return _apply_user_cookie(resp)
+
     @app.route("/")
     def index():
+        uid = _current_user_id()
+        sp = spaced.progress_stats(db.get_db(), uid)
         return render_template(
             "index.html",
             levels=data.levels(),
             categories=data.categories(),
             n_terms=len(data.all_terms()),
             n_pairs=len(data.confusion_pairs()),
-            stats=db.overall_stats(),
+            stats=db.overall_stats(uid),
+            spaced=sp,
         )
 
     # ---------- Glossar (Modus A) ----------
@@ -86,8 +122,16 @@ def register(app: Flask) -> None:
         mode = payload.get("mode", "meaning_to_term")
         level = payload.get("level")
         category = payload.get("category")
-        if mode == "mixed":
-            q = quiz.mixed_session_question(level=level)
+        uid = _current_user_id()
+        # Due-First: bei mixed-Sessions zuerst fällige Begriffe ziehen
+        due_pool = spaced.due_terms(db.get_db(), uid, limit=20) if mode in ("mixed", "due") else []
+        if mode == "due":
+            if due_pool:
+                q = quiz.generate_for_term(due_pool[0], prefer_mode="mc_meaning_to_term")
+            else:
+                q = quiz.mixed_session_question(level=level)
+        elif mode == "mixed":
+            q = quiz.mixed_session_question(level=level, due_pool=due_pool)
         else:
             try:
                 q = quiz.generate(mode, level=level, category=category)
@@ -137,29 +181,47 @@ def register(app: Flask) -> None:
         else:
             return jsonify({"error": f"Unknown mode: {mode}"}), 400
 
+        uid = _current_user_id()
+        tid = payload.get("expected_term_id") or (payload.get("expected_pair", [None])[0])
         try:
             db.log_attempt(
                 session_id=session_id, mode=mode,
-                term_id=payload.get("expected_term_id") or (
-                    payload.get("expected_pair", [None])[0]),
+                term_id=tid,
                 question=question, user_answer=str(user_answer),
                 verdict=result.verdict, score=result.score,
                 meta=payload.get("meta"),
+                user_id=uid,
             )
         except Exception:
-            # Logging darf die User-Rückmeldung nie verhindern
             pass
-        return jsonify(result.to_dict())
+        # SM-2 update (nur bei Term-bezogenen Modi)
+        sched = None
+        try:
+            if tid and mode != "contrast":
+                sched = spaced.record_answer(db.get_db(), user_id=uid,
+                                             term_id=tid, verdict=result.verdict)
+        except Exception:
+            pass
+        payload_out = result.to_dict()
+        if sched:
+            payload_out["scheduled"] = {
+                "next_review_seconds": max(0, int(sched["next_review"] - __import__("time").time())),
+                "interval_days": sched["interval_days"],
+                "repetitions": sched["repetitions"],
+            }
+        return jsonify(payload_out)
 
     # ---------- Session ----------
     @app.route("/api/session/start", methods=["POST"])
     def api_session_start():
         p = request.get_json(silent=True) or {}
+        uid = _current_user_id()
         sid = db.start_session(
             mode=p.get("mode", "mixed"),
             level=p.get("level"),
             category=p.get("category"),
             notes=p.get("notes"),
+            user_id=uid,
         )
         return jsonify({"session_id": sid})
 
@@ -171,7 +233,8 @@ def register(app: Flask) -> None:
     # ---------- Fortschritt / Schwächen ----------
     @app.route("/progress")
     def progress_view():
-        stats = db.stats_by_term()
+        uid = _current_user_id()
+        stats = db.stats_by_term(uid)
         enriched = []
         for row in stats:
             t = data.term_by_id(row["term_id"])
@@ -179,15 +242,43 @@ def register(app: Flask) -> None:
                 enriched.append({**row, "term": t["term"],
                                  "category": t.get("category"),
                                  "level": t.get("level")})
-        overall = db.overall_stats()
-        weakest = db.weakest_terms(limit=10)
-        weakest_terms = [data.term_by_id(i) for i in weakest if data.term_by_id(i)]
+        overall = db.overall_stats(uid)
+        weakest = db.weakest_terms(limit=10, user_id=uid)
+        weakest_full = [data.term_by_id(i) for i in weakest if data.term_by_id(i)]
+        sp = spaced.progress_stats(db.get_db(), uid)
+        due_ids = spaced.due_terms(db.get_db(), uid, limit=20)
+        due_full = [data.term_by_id(i) for i in due_ids if data.term_by_id(i)]
         return render_template("progress.html", stats=enriched, overall=overall,
-                               weakest=weakest_terms, recent=db.recent_attempts(30))
+                               weakest=weakest_full, recent=db.recent_attempts(30, uid),
+                               spaced=sp, due_terms=due_full)
 
     @app.route("/api/weakest")
     def api_weakest():
-        return jsonify(db.weakest_terms(limit=request.args.get("limit", 10, type=int)))
+        uid = _current_user_id()
+        return jsonify(db.weakest_terms(limit=request.args.get("limit", 10, type=int),
+                                         user_id=uid))
+
+    @app.route("/curriculum")
+    def curriculum_view():
+        uid = _current_user_id()
+        stages = curriculum.all_stages(db.get_db(), uid)
+        return render_template("curriculum.html", stages=stages)
+
+    @app.route("/curriculum/<int:level>")
+    def curriculum_stage(level: int):
+        uid = _current_user_id()
+        summary = curriculum.stage_summary(db.get_db(), uid, level)
+        if summary["n_terms"] == 0:
+            abort(404)
+        terms = curriculum.stage_terms_with_progress(db.get_db(), uid, level)
+        return render_template("curriculum_stage.html", summary=summary, terms=terms)
+
+    @app.route("/api/due")
+    def api_due():
+        uid = _current_user_id()
+        ids = spaced.due_terms(db.get_db(), uid,
+                                limit=request.args.get("limit", 20, type=int))
+        return jsonify({"count": len(ids), "term_ids": ids})
 
     # ---------- Health / Meta ----------
     @app.route("/api/meta")

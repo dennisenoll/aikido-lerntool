@@ -6,7 +6,10 @@
 
 <article class="term-detail">
   <header>
-    <h1>{{ term.term }}</h1>
+    <h1>{{ term.term }}
+      <button class="speak-btn" data-text="{{ term.term }}" data-lang="ja-JP"
+              title="Aussprache anhören" aria-label="{{ term.term }} aussprechen">🔊</button>
+    </h1>
     <p class="sub">
       <span class="tag tag-{{ term.category }}">{{ term.category }}</span>
       <span class="badge">Stufe {{ term.level }}</span>

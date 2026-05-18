@@ -201,6 +201,12 @@
       html.push(`<p class="followup">${escapeHtml(res.follow_up)}</p>`);
     }
     feedbackEl.innerHTML = html.join('');
+    // Aussprache der kanonischen Form, sofern Audio aktiviert
+    if (res.canonical_answer && window.aikidoSpeak && window.aikidoAudioEnabled && window.aikidoAudioEnabled()) {
+      // Nur den japanischen Begriff sprechen, nicht z.B. "wahr/falsch"
+      const looksJapanese = /^[a-zäöüß\-\s]+$/i.test(res.canonical_answer) && res.canonical_answer.length <= 40;
+      if (looksJapanese) setTimeout(() => window.aikidoSpeak(res.canonical_answer, 'ja-JP'), 200);
+    }
     // Mark MC correctness visually
     const mc = inputArea.querySelectorAll('.mc-option');
     if (mc.length) {

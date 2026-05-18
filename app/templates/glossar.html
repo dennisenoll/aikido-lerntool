@@ -31,6 +31,8 @@
     {% for t in terms %}
     <tr>
       <td><a href="{{ url_for('term_detail', term_id=t.id) }}"><strong>{{ t.term }}</strong></a>
+        <button class="speak-btn" data-text="{{ t.term }}" data-lang="ja-JP"
+                title="Aussprache anhören" aria-label="{{ t.term }} aussprechen">🔊</button>
         {% if t.aliases %}<div class="aliases">alias: {{ t.aliases|join(', ') }}</div>{% endif %}
       </td>
       <td><span class="tag tag-{{ t.category }}">{{ t.category }}</span></td>

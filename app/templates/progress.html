@@ -14,7 +14,27 @@
   {% else %}
   <p>Noch keine Daten. Fang mit <a href="{{ url_for('quiz_index') }}">Üben</a> an.</p>
   {% endif %}
+  {% if spaced.tracked %}
+  <p class="small muted">Spaced Repetition:
+    {% if spaced.due %}<span class="due-badge">{{ spaced.due }} fällig</span>{% endif %}
+    · {{ spaced.scheduled }} geplant
+    · {{ spaced.mastered }} sicher
+    · {{ spaced.tracked }} insgesamt erfasst</p>
+  {% endif %}
 </section>
+
+{% if due_terms %}
+<section class="card">
+  <h2>Jetzt fällig <span class="due-badge">{{ due_terms|length }}</span></h2>
+  <p class="small muted">Diese Begriffe sind laut Spaced-Repetition-Plan jetzt zur Wiederholung dran.</p>
+  <ul>
+    {% for t in due_terms %}
+    <li><a href="{{ url_for('term_detail', term_id=t.id) }}"><strong>{{ t.term }}</strong></a> — {{ t.short_definition_de }}</li>
+    {% endfor %}
+  </ul>
+  <p><a class="btn primary" href="{{ url_for('quiz_index') }}">Übung starten →</a></p>
+</section>
+{% endif %}
 
 {% if weakest %}
 <section class="card">
